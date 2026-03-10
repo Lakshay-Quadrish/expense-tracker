@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>My Expense Tracker</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <!-- Professional Splash Screen -->
+    <div id="splash-screen" class="splash-container">
+        <div class="splash-content">
+            <div class="splash-logo">
+                <i class="fa-solid fa-wallet"></i>
+            </div>
+            <h1 class="splash-title">My Expense Tracker</h1>
+            <div class="loading-bar">
+                <div class="loading-progress"></div>
+            </div>
+            <p class="splash-tagline">Your Financial Partner</p>
+        </div>
+    </div>
+
+    <!-- Authentication Section -->
+    <div id="auth-section" class="auth-container">
+        <!-- Login Card -->
+        <div id="login-card" class="glass-card auth-card">
+            <div class="auth-header">
+                <div class="auth-logo"><i class="fa-solid fa-wallet"></i></div>
+                <h2>Welcome Back</h2>
+                <p>Sign in to continue tracking</p>
+            </div>
+            <form id="login-form">
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="login-email" class="glass-input full-width" placeholder="name@example.com"
+                        required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="login-password" class="glass-input full-width" placeholder="••••••••"
+                        required>
+                </div>
+                <div class="auth-options">
+                    <a href="#" id="to-forgot" class="active-link">Forgot Password?</a>
+                </div>
+                <button type="submit" class="btn-primary full-width">Sign In</button>
+            </form>
+            <div class="auth-divider"><span>OR</span></div>
+            <button id="google-login-btn" class="btn-secondary full-width google-btn">
+                <img src="https://www.google.com/favicon.ico" alt="Google" width="18"> Continue with Google
+            </button>
+            <p class="auth-footer">Don't have an account? <a href="#" id="to-signup" class="active-link">Sign Up</a></p>
+        </div>
+
+        <!-- Signup Card -->
+        <div id="signup-card" class="glass-card auth-card hidden">
+            <div class="auth-header">
+                <div class="auth-logo"><i class="fa-solid fa-wallet"></i></div>
+                <h2>Create Account</h2>
+                <p>Start your financial journey</p>
+            </div>
+            <form id="signup-form">
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" id="signup-name" class="glass-input full-width" placeholder="John Doe" required>
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="signup-email" class="glass-input full-width" placeholder="name@example.com"
+                        required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="signup-password" class="glass-input full-width"
+                        placeholder="Min. 6 characters" required minlength="6">
+                </div>
+                <button type="submit" class="btn-primary full-width">Sign Up</button>
+            </form>
+            <p class="auth-footer">Already have an account? <a href="#" id="to-login" class="active-link">Sign In</a>
+            </p>
+        </div>
+
+        <!-- Forgot Password Card -->
+        <div id="forgot-card" class="glass-card auth-card hidden">
+            <div class="auth-header">
+                <div class="auth-logo"><i class="fa-solid fa-key"></i></div>
+                <h2>Reset Password</h2>
+                <p>We'll send you a recovery link</p>
+            </div>
+            <form id="forgot-form">
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" id="forgot-email" class="glass-input full-width" placeholder="name@example.com"
+                        required>
+                </div>
+                <button type="submit" class="btn-primary full-width">Send Recovery Link</button>
+            </form>
+            <p class="auth-footer"><a href="#" id="back-to-login" class="active-link">Back to Sign In</a></p>
+        </div>
+    </div>
+
+    <div class="app-container hidden" id="main-app">
+
+        <!-- Header -->
+        <header class="app-header glass-card">
+            <div class="header-top"
+                style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <div class="user-info" style="display: flex; align-items: center; gap: 8px;">
+                    <div id="user-avatar"
+                        style="width: 32px; height: 32px; border-radius: 50%; background: var(--secondary-color); display: flex; justify-content: center; align-items: center; font-weight: 700; font-size: 0.8rem;">
+                        ?</div>
+                    <span id="user-name-display" style="font-size: 0.85rem; font-weight: 500;">User</span>
+                </div>
+                <button id="logout-btn" class="icon-btn" title="Logout"><i
+                        class="fa-solid fa-right-from-bracket"></i></button>
+            </div>
+            <div class="logo-container">
+                <div class="app-logo-icon">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <h1>My Expense Tracker</h1>
+            </div>
+            <div class="current-date" id="current-date-display"></div>
+        </header>
+
+        <!-- Dashboard Section -->
+        <section id="dashboard" class="dashboard-section">
+
+            <!-- Main Balance Card & Chart -->
+            <div class="glass-card balance-card">
+                <h2>Current Month Total</h2>
+                <h1 id="month-total-display">₹0.00</h1>
+
+                <div class="chart-container">
+                    <canvas id="expenseChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Category Cards Grid -->
+            <div class="category-grid">
+                <div class="glass-card category-card" data-category="Food">
+                    <div class="icon-box"><i class="fa-solid fa-utensils"></i></div>
+                    <div>
+                        <p>Food</p>
+                        <h3 id="total-food">₹0.00</h3>
+                    </div>
+                </div>
+                <div class="glass-card category-card" data-category="Travel">
+                    <div class="icon-box"><i class="fa-solid fa-plane"></i></div>
+                    <div>
+                        <p>Travel</p>
+                        <h3 id="total-travel">₹0.00</h3>
+                    </div>
+                </div>
+                <div class="glass-card category-card" data-category="Shopping">
+                    <div class="icon-box"><i class="fa-solid fa-bag-shopping"></i></div>
+                    <div>
+                        <p>Shopping</p>
+                        <h3 id="total-shopping">₹0.00</h3>
+                    </div>
+                </div>
+                <div class="glass-card category-card" data-category="Bills">
+                    <div class="icon-box"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+                    <div>
+                        <p>Bills</p>
+                        <h3 id="total-bills">₹0.00</h3>
+                    </div>
+                </div>
+                <div class="glass-card category-card" data-category="Others">
+                    <div class="icon-box"><i class="fa-solid fa-tags"></i></div>
+                    <div>
+                        <p>Others</p>
+                        <h3 id="total-others">₹0.00</h3>
+                    </div>
+                </div>
+            </div>
+
+            <button id="add-expense-btn" class="btn-primary float-btn">
+                <i class="fa-solid fa-plus"></i> Add Expense
+            </button>
+        </section>
+
+        <!-- Expense List Section -->
+        <section id="expense-list-section" class="glass-card">
+            <div class="list-header">
+                <h2>Recent Transactions</h2>
+                <div class="filters">
+                    <select id="filter-category" class="glass-input">
+                        <option value="All">All Categories</option>
+                        <option value="Food">Food</option>
+                        <option value="Travel">Travel</option>
+                        <option value="Shopping">Shopping</option>
+                        <option value="Bills">Bills</option>
+                        <option value="Others">Others</option>
+                    </select>
+                    <input type="month" id="filter-month" class="glass-input">
+                </div>
+            </div>
+
+            <ul id="expense-list" class="expense-list">
+                <!-- Expenses will be injected here by JS -->
+                <li class="empty-state">No expenses found. Start adding some!</li>
+            </ul>
+        </section>
+
+    </div>
+
+    <!-- Add Expense Modal (Bottom Sheet) -->
+    <div id="add-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Add Transaction</h2>
+                <button id="close-modal-btn" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="add-expense-form">
+                <div class="form-group">
+                    <label for="amount">Amount</label>
+                    <input type="number" id="amount" placeholder="₹0.00" required min="1" step="0.01"
+                        class="glass-input full-width" style="font-size: 1.5rem; font-weight: 700;">
+                </div>
+
+                <div class="form-group">
+                    <label for="category">Category</label>
+                    <select id="category" required class="glass-input full-width">
+                        <option value="" disabled selected>Select Category</option>
+                        <option value="Food">Food & Dining</option>
+                        <option value="Travel">Travel & Transport</option>
+                        <option value="Shopping">Shopping</option>
+                        <option value="Bills">Bills & Utilities</option>
+                        <option value="Others">Others</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="date">Date</label>
+                    <input type="date" id="date" required class="glass-input full-width">
+                </div>
+
+                <div class="form-group">
+                    <label for="notes">Note (Optional)</label>
+                    <input type="text" id="notes" placeholder="What was this for?" class="glass-input full-width">
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" id="cancel-btn" class="btn-secondary">Cancel</button>
+                    <button type="submit" class="btn-primary">Save Transaction</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>

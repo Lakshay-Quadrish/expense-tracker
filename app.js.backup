@@ -1,0 +1,391 @@
+document.addEventListener('DOMContentLoaded', async () => {
+    // State
+    let expenses = [];
+    let filter = {
+        category: 'All',
+        month: getCurrentMonth()
+    };
+    let isOnline = false;
+
+    // DOM Elements
+    const expenseList = document.getElementById('expense-list');
+    const addExpenseBtn = document.getElementById('add-expense-btn');
+    const modal = document.getElementById('add-modal');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+    const cancelBtn = document.getElementById('cancel-btn');
+    const addExpenseForm = document.getElementById('add-expense-form');
+    const filterCategory = document.getElementById('filter-category');
+    const filterMonth = document.getElementById('filter-month');
+    const displayMonthTotal = document.getElementById('month-total-display');
+    const currentDateDisplay = document.getElementById('current-date-display');
+
+    // Initialize
+    async function init() {
+        // Check API connection
+        isOnline = await API.checkConnection();
+
+        if (!isOnline) {
+            showError('⚠️ Cannot connect to server. Please ensure the backend is running on http://localhost:3000');
+        }
+
+        // Set default date in form
+        document.getElementById('date').valueAsDate = new Date();
+        document.getElementById('date').max = new Date().toISOString().split("T")[0];
+
+        // Set default filter month
+        filterMonth.value = getCurrentMonth();
+
+        // Display current date header
+        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        currentDateDisplay.textContent = new Date().toLocaleDateString('en-US', options);
+
+        // Load expenses from API
+        await loadExpenses();
+    }
+
+    // --- Core Functions ---
+
+    async function loadExpenses() {
+        try {
+            showLoading(true);
+            expenses = await API.getExpenses(filter);
+            render();
+        } catch (error) {
+            console.error('Failed to load expenses:', error);
+            showError('Failed to load expenses. Please try again.');
+        } finally {
+            showLoading(false);
+        }
+    }
+
+    async function addExpense(e) {
+        e.preventDefault();
+
+        const amount = parseFloat(document.getElementById('amount').value);
+        const category = document.getElementById('category').value;
+        const date = document.getElementById('date').value;
+        const notes = document.getElementById('notes').value;
+
+        if (isNaN(amount) || amount <= 0) {
+            alert("Please enter a valid amount greater than 0");
+            return;
+        }
+
+        try {
+            showLoading(true);
+
+            const newExpense = await API.createExpense({
+                amount,
+                category,
+                date,
+                notes
+            });
+
+            // Add to local array for immediate UI update
+            expenses.unshift(newExpense);
+
+            render();
+            closeModal();
+            addExpenseForm.reset();
+            document.getElementById('date').valueAsDate = new Date();
+
+            showSuccess('Expense added successfully!');
+        } catch (error) {
+            console.error('Failed to add expense:', error);
+            alert('Failed to add expense: ' + error.message);
+        } finally {
+            showLoading(false);
+        }
+    }
+
+    async function deleteExpense(id) {
+        if (confirm("Are you sure you want to delete this expense?")) {
+            try {
+                showLoading(true);
+
+                await API.deleteExpense(id);
+
+                // Remove from local array
+                expenses = expenses.filter(expense => expense._id !== id);
+
+                render();
+                showSuccess('Expense deleted successfully!');
+            } catch (error) {
+                console.error('Failed to delete expense:', error);
+                alert('Failed to delete expense: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+    }
+
+    // --- Helper Functions ---
+
+    function getCurrentMonth() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        return `${year}-${month}`;
+    }
+
+    function formatCurrency(amount) {
+        return new Intl.NumberFormat('en-IN', {
+            style: 'currency',
+            currency: 'INR'
+        }).format(amount);
+    }
+
+    function showLoading(show) {
+        if (show) {
+            document.body.style.cursor = 'wait';
+        } else {
+            document.body.style.cursor = 'default';
+        }
+    }
+
+    function showError(message) {
+        // Simple error notification (you can enhance this with a toast library)
+        const errorDiv = document.createElement('div');
+        errorDiv.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 0, 0, 0.9);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            z-index: 10000;
+            max-width: 300px;
+        `;
+        errorDiv.textContent = message;
+        document.body.appendChild(errorDiv);
+
+        setTimeout(() => {
+            errorDiv.remove();
+        }, 5000);
+    }
+
+    function showSuccess(message) {
+        const successDiv = document.createElement('div');
+        successDiv.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 200, 0, 0.9);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            z-index: 10000;
+            max-width: 300px;
+        `;
+        successDiv.textContent = message;
+        document.body.appendChild(successDiv);
+
+        setTimeout(() => {
+            successDiv.remove();
+        }, 3000);
+    }
+
+    // --- Rendering ---
+
+    function render() {
+        renderDashboard();
+        renderExpenseList();
+    }
+
+    function renderDashboard() {
+        const currentMonth = filter.month;
+        const currentMonthExpenses = expenses.filter(expense => {
+            const expenseDate = new Date(expense.date);
+            const expenseMonth = `${expenseDate.getFullYear()}-${String(expenseDate.getMonth() + 1).padStart(2, '0')}`;
+            return expenseMonth === currentMonth;
+        });
+
+        // 1. Total Expense
+        const total = currentMonthExpenses.reduce((sum, expense) => sum + expense.amount, 0);
+        displayMonthTotal.textContent = formatCurrency(total);
+
+        // 2. Category Totals
+        const categories = ["Food", "Travel", "Shopping", "Bills", "Others"];
+        const categoryTotals = categories.map(cat => {
+            const catTotal = currentMonthExpenses
+                .filter(expense => expense.category === cat)
+                .reduce((sum, expense) => sum + expense.amount, 0);
+
+            const elementId = `total-${cat.toLowerCase()}`;
+            const el = document.getElementById(elementId);
+            if (el) el.textContent = formatCurrency(catTotal);
+
+            return catTotal;
+        });
+
+        // 3. Update Chart
+        updateChart(categories, categoryTotals);
+    }
+
+    // --- Chart.js Configuration ---
+    let expenseChart = null;
+
+    function updateChart(labels, data) {
+        const ctx = document.getElementById('expenseChart').getContext('2d');
+
+        // Destroy existing chart if it exists to prevent overlap
+        if (expenseChart) {
+            expenseChart.destroy();
+        }
+
+        // Check if there is data
+        const totalData = data.reduce((a, b) => a + b, 0);
+        const chartData = totalData > 0 ? data : [1]; // Fallback for empty state
+        const chartColors = totalData > 0
+            ? ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF']
+            : ['rgba(255, 255, 255, 0.1)']; // Gray for empty
+        const chartLabels = totalData > 0 ? labels : ['No Expenses'];
+
+        expenseChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: chartLabels,
+                datasets: [{
+                    data: chartData,
+                    backgroundColor: chartColors,
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: 'white',
+                            font: {
+                                family: 'Inter',
+                                size: 12
+                            }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                let label = context.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                if (context.parsed !== null && totalData > 0) {
+                                    label += new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(context.parsed);
+                                }
+                                return label;
+                            }
+                        }
+                    }
+                },
+                cutout: '70%'
+            }
+        });
+    }
+
+    function renderExpenseList() {
+        expenseList.innerHTML = "";
+
+        // Apply filters
+        let filteredExpenses = expenses.filter(expense => {
+            const matchCategory = filter.category === "All" || expense.category === filter.category;
+            const expenseDate = new Date(expense.date);
+            const expenseMonth = `${expenseDate.getFullYear()}-${String(expenseDate.getMonth() + 1).padStart(2, '0')}`;
+            const matchMonth = expenseMonth === filter.month;
+            return matchCategory && matchMonth;
+        });
+
+        if (filteredExpenses.length === 0) {
+            expenseList.innerHTML = '<li class="empty-state" style="text-align:center; padding: 20px; color: var(--text-muted);">No expenses found for this selection.</li>';
+            return;
+        }
+
+        filteredExpenses.forEach(expense => {
+            const li = document.createElement('li');
+            li.className = 'expense-item';
+
+            const iconMap = {
+                "Food": "fa-utensils",
+                "Travel": "fa-plane",
+                "Shopping": "fa-bag-shopping",
+                "Bills": "fa-indian-rupee-sign",
+                "Others": "fa-tags"
+            };
+            const iconClass = iconMap[expense.category] || "fa-circle";
+
+            // Format date for display
+            const displayDate = new Date(expense.date).toISOString().split('T')[0];
+
+            li.innerHTML = `
+                <div class="expense-info">
+                    <div class="icon-box" style="width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; justify-content: center; align-items: center;">
+                        <i class="fa-solid ${iconClass}"></i>
+                    </div>
+                    <div class="expense-details">
+                        <h4>${expense.category}</h4>
+                        <p>${displayDate} ${expense.notes ? `• ${expense.notes}` : ''}</p>
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center;">
+                    <span class="expense-amount">${formatCurrency(expense.amount)}</span>
+                    <button class="delete-btn" data-expense-id="${expense._id}">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            `;
+            expenseList.appendChild(li);
+        });
+    }
+
+    // --- Event Listeners ---
+
+    // Modal
+    addExpenseBtn.addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    });
+
+    function closeModal() {
+        modal.classList.add('hidden');
+    }
+
+    closeModalBtn.addEventListener('click', closeModal);
+    cancelBtn.addEventListener('click', closeModal);
+
+    // Close modal on outside click
+    window.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closeModal();
+        }
+    });
+
+    // Form Submit
+    addExpenseForm.addEventListener('submit', addExpense);
+
+    // Filters
+    filterCategory.addEventListener('change', async (e) => {
+        filter.category = e.target.value;
+        await loadExpenses();
+    });
+
+    filterMonth.addEventListener('change', async (e) => {
+        filter.month = e.target.value;
+        await loadExpenses();
+    });
+
+    // Delete button event delegation
+    expenseList.addEventListener('click', (e) => {
+        const deleteBtn = e.target.closest('.delete-btn');
+        if (deleteBtn) {
+            const expenseId = deleteBtn.dataset.expenseId;
+            deleteExpense(expenseId);
+        }
+    });
+
+    // Run
+    await init();
+});
