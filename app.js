@@ -16,19 +16,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     const forgotCard = document.getElementById('forgot-card');
 
     // DOM Elements - App
-    const expenseList = document.getElementById('expense-list');
+    const expenseList = document.getElementById('expense-list-v2');
+    const emptyState = document.getElementById('empty-state');
     const addExpenseBtn = document.getElementById('add-expense-btn');
     const modal = document.getElementById('add-modal');
     const closeModalBtn = document.getElementById('close-modal-btn');
     const cancelBtn = document.getElementById('cancel-btn');
     const addExpenseForm = document.getElementById('add-expense-form');
     const filterCategory = document.getElementById('filter-category');
-    const filterMonth = document.getElementById('filter-month');
+    const filterMonth = document.getElementById('filter-month'); // Note: Added back to HTML in next step
     const displayMonthTotal = document.getElementById('month-total-display');
     const currentDateDisplay = document.getElementById('current-date-display');
     const logoutBtn = document.getElementById('logout-btn');
     const userNameDisplay = document.getElementById('user-name-display');
     const userAvatar = document.getElementById('user-avatar');
+    const greetingText = document.getElementById('greeting-text');
 
     // Initialize
     async function init() {
@@ -81,6 +83,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (currentUser) {
             userNameDisplay.textContent = currentUser.name;
             userAvatar.textContent = currentUser.name.charAt(0).toUpperCase();
+
+            // Set dynamic greeting
+            const hour = new Date().getHours();
+            let greeting = "Good Morning";
+            if (hour >= 12) greeting = "Good Afternoon";
+            if (hour >= 17) greeting = "Good Evening";
+            if (greetingText) greetingText.textContent = `${greeting}, ${currentUser.name.split(' ')[0]}`;
+
             if (currentUser.avatar) {
                 userAvatar.innerHTML = `<img src="${currentUser.avatar}" style="width:100%; height:100%; border-radius:50%">`;
             }
@@ -335,6 +345,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         displayMonthTotal.textContent = formatCurrency(total);
 
         const categories = ["Food", "Travel", "Shopping", "Bills", "Others"];
+        const categorySummaries = [];
+
         const categoryTotals = categories.map(cat => {
             const catTotal = currentMonthExpenses
                 .filter(expense => expense.category === cat)
@@ -342,10 +354,40 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             const el = document.getElementById(`total-${cat.toLowerCase()}`);
             if (el) el.textContent = formatCurrency(catTotal);
+
+            if (catTotal > 0) {
+                categorySummaries.push({ name: cat, total: catTotal, percentage: (catTotal / total * 100).toFixed(0) });
+            }
+
             return catTotal;
         });
 
+        renderSummaryList(categorySummaries);
         updateChart(categories, categoryTotals);
+    }
+
+    function renderSummaryList(summaries) {
+        const summaryListEl = document.getElementById('category-summary-list');
+        if (!summaryListEl) return;
+
+        if (summaries.length === 0) {
+            summaryListEl.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No data for summary</p>';
+            return;
+        }
+
+        const colors = { "Food": "#ef4444", "Travel": "#0ea5e9", "Shopping": "#f59e0b", "Bills": "#10b981", "Others": "#64748b" };
+
+        summaryListEl.innerHTML = summaries.sort((a, b) => b.total - a.total).map(s => `
+            <div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span style="font-weight: 600; font-size: 0.9rem;">${s.name}</span>
+                    <span style="font-weight: 700; font-size: 0.9rem;">${s.percentage}%</span>
+                </div>
+                <div style="width: 100%; height: 6px; background: #f1f5f9; border-radius: 10px; overflow: hidden;">
+                    <div style="width: ${s.percentage}%; height: 100%; background: ${colors[s.name] || '#6366f1'}; border-radius: 10px;"></div>
+                </div>
+            </div>
+        `).join('');
     }
 
     let expenseChart = null;
@@ -355,8 +397,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const totalData = data.reduce((a, b) => a + b, 0);
         const chartData = totalData > 0 ? data : [1];
-        const chartColors = totalData > 0 ? ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF'] : ['rgba(255, 255, 255, 0.1)'];
-        const chartLabels = totalData > 0 ? labels : ['No Expenses'];
+
+        // Premium Indigo/Slate Theme Colors
+        const chartColors = totalData > 0
+            ? ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#64748b']
+            : ['#e2e8f0'];
+
+        const chartLabels = totalData > 0 ? labels : ['No Data'];
 
         expenseChart = new Chart(ctx, {
             type: 'doughnut',
@@ -365,8 +412,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 datasets: [{
                     data: chartData,
                     backgroundColor: chartColors,
-                    borderWidth: 0,
-                    hoverOffset: 4
+                    hoverBackgroundColor: chartColors,
+                    borderWidth: 4,
+                    borderColor: '#ffffff',
+                    hoverOffset: 15
                 }]
             },
             options: {
@@ -374,57 +423,73 @@ document.addEventListener('DOMContentLoaded', async () => {
                 maintainAspectRatio: false,
                 plugins: {
                     legend: {
-                        position: 'bottom',
-                        labels: { color: 'white', font: { family: 'Inter', size: 12 } }
+                        position: 'right',
+                        labels: {
+                            usePointStyle: true,
+                            padding: 20,
+                            font: { family: 'Montserrat', size: 12, weight: '600' },
+                            color: '#64748b'
+                        }
                     },
                     tooltip: {
+                        backgroundColor: '#1e293b',
+                        padding: 12,
+                        titleFont: { family: 'Montserrat', size: 14 },
+                        bodyFont: { family: 'Montserrat', size: 13 },
+                        cornerRadius: 12,
+                        displayColors: false,
                         callbacks: {
-                            label: function (context) {
-                                let label = context.label || '';
-                                if (label) label += ': ';
-                                if (context.parsed !== null && totalData > 0) {
-                                    label += formatCurrency(context.parsed);
-                                }
-                                return label;
-                            }
+                            label: (context) => ` ${context.label}: ${formatCurrency(context.parsed)}`
                         }
                     }
                 },
-                cutout: '75%'
+                cutout: '80%',
+                animation: {
+                    animateScale: true,
+                    animateRotate: true
+                }
             }
         });
     }
 
     function renderExpenseList() {
         expenseList.innerHTML = "";
-        if (expenses.length === 0) {
-            expenseList.innerHTML = '<li class="empty-state">No transactions yet.</li>';
+
+        let filteredExpenses = expenses;
+        if (filter.category !== 'All') {
+            filteredExpenses = expenses.filter(e => e.category === filter.category);
+        }
+
+        if (filteredExpenses.length === 0) {
+            if (emptyState) emptyState.classList.remove('hidden');
             return;
         }
 
-        expenses.forEach(expense => {
-            const li = document.createElement('li');
-            li.className = 'expense-item';
+        if (emptyState) emptyState.classList.add('hidden');
+
+        filteredExpenses.forEach(expense => {
+            const tr = document.createElement('tr');
             const iconMap = { "Food": "fa-utensils", "Travel": "fa-plane", "Shopping": "fa-bag-shopping", "Bills": "fa-indian-rupee-sign", "Others": "fa-tags" };
             const iconClass = iconMap[expense.category] || "fa-circle";
-            const displayDate = new Date(expense.date).toLocaleDateString('en-IN');
+            const displayDate = new Date(expense.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
 
-            li.innerHTML = `
-                <div class="expense-info">
-                    <div class="icon-box" style="width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.05); display: flex; justify-content: center; align-items: center;">
-                        <i class="fa-solid ${iconClass}"></i>
+            tr.innerHTML = `
+                <td><span style="font-weight: 600; color: var(--text-secondary);">${displayDate}</span></td>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <i class="fa-solid ${iconClass}" style="color: var(--primary); font-size: 0.9rem;"></i>
+                        <span style="font-weight: 600;">${expense.category}</span>
                     </div>
-                    <div class="expense-details">
-                        <h4>${expense.category}</h4>
-                        <p>${displayDate} ${expense.notes ? `• ${expense.notes}` : ''}</p>
-                    </div>
-                </div>
-                <div style="display: flex; align-items: center; gap: 15px;">
-                    <span class="expense-amount">${formatCurrency(expense.amount)}</span>
-                    <button class="delete-btn" data-id="${expense._id}"><i class="fa-solid fa-trash"></i></button>
-                </div>
+                </td>
+                <td><span style="color: var(--text-secondary);">${expense.notes || '-'}</span></td>
+                <td><span style="font-weight: 700; color: var(--text-primary);">${formatCurrency(expense.amount)}</span></td>
+                <td style="text-align: right;">
+                    <button class="btn btn-icon btn-delete" data-id="${expense._id}">
+                        <i class="fa-solid fa-trash-can" style="font-size: 0.9rem;"></i>
+                    </button>
+                </td>
             `;
-            expenseList.appendChild(li);
+            expenseList.appendChild(tr);
         });
     }
 
@@ -436,11 +501,33 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.onclick = (e) => { if (e.target === modal) closeModal(); };
     addExpenseForm.onsubmit = addExpense;
     filterCategory.onchange = (e) => { filter.category = e.target.value; render(); };
-    filterMonth.onchange = (e) => { filter.month = e.target.value; loadExpenses(); };
+    if (filterMonth) filterMonth.onchange = (e) => { filter.month = e.target.value; loadExpenses(); };
+
+    // Updated Event Delegation for Delete
     expenseList.onclick = (e) => {
-        const btn = e.target.closest('.delete-btn');
-        if (btn) deleteExpense(btn.dataset.id);
+        const btn = e.target.closest('.btn-delete');
+        if (btn) {
+            const id = btn.dataset.id;
+            deleteExpense(id);
+        }
     };
+
+    // Sidebar Navigation
+    const navItems = document.querySelectorAll('.nav-item[data-section]');
+    navItems.forEach(item => {
+        item.onclick = (e) => {
+            e.preventDefault();
+            navItems.forEach(i => i.classList.remove('active'));
+            item.classList.add('active');
+
+            const section = item.dataset.section;
+            if (section === 'transactions') {
+                document.querySelector('.data-card').scrollIntoView({ behavior: 'smooth' });
+            } else {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        };
+    });
 
     // Run
     await init();
